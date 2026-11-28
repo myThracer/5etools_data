@@ -1,34 +1,28 @@
 
-name: Sync 5etools 2024 Data
+name: Sync All 5etools Data
 
 on:
   schedule:
-    # Run every day at 06:17 UTC
     - cron: "17 6 * * *"
 
-  # Allow manual synchronization
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: sync-5etools-data
+  group: sync-5etools
   cancel-in-progress: false
 
 jobs:
   sync:
-    name: Download latest 5etools data
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout personal repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install rsync
-        run: sudo apt-get update && sudo apt-get install -y rsync
-
-      - name: Download upstream data
+      - name: Download complete upstream data
         run: |
           git clone \
             --depth 1 \
@@ -38,8 +32,22 @@ jobs:
             /tmp/5etools
 
           cd /tmp/5etools
-
           git sparse-checkout set data
+
+      - name: Verify downloaded data
+        run: |
+          test -d /tmp/5etools/data
+          test -f /tmp/5etools/data/spells/index.json
+          echo "Upstream data downloaded successfully"
+          find /tmp/5etools/data -type f | wc -l
+
+      - name: Synchronize ALL data
+        run: |
+          mkdir -p upstream-data
+
+          rsync -a --delete \
+            /tmp/5etools/data/ \
+            upstream-data/
 
       - name: Record upstream version
         run: |
@@ -50,32 +58,24 @@ jobs:
           cat > metadata/upstream-version.json <<EOF
           {
             "repository": "5etools-mirror-3/5etools-src",
-            "branch": "main",
             "commit": "$SHA",
             "synced_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "ruleset_target": "2024"
+            "sync_scope": "complete data directory",
+            "filtering": "handled by character builder"
           }
           EOF
 
-      - name: Synchronize data files
-        run: |
-          mkdir -p upstream-data
-
-          rsync -a --delete \
-            /tmp/5etools/data/ \
-            upstream-data/
-
-      - name: Commit updated data
+      - name: Commit changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email \
             "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add upstream-data metadata/upstream-version.json
+          git add upstream-data/ metadata/
 
           if ! git diff --cached --quiet; then
-            git commit -m "Sync latest 5etools data"
+            git commit -m "Update complete 5etools data"
             git push
           else
-            echo "No upstream changes detected"
+            echo "No changes detected"
           fi
