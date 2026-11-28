@@ -1,0 +1,81 @@
+
+name: Sync 5etools 2024 Data
+
+on:
+  schedule:
+    # Run every day at 06:17 UTC
+    - cron: "17 6 * * *"
+
+  # Allow manual synchronization
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-5etools-data
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Download latest 5etools data
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout personal repository
+        uses: actions/checkout@v4
+
+      - name: Install rsync
+        run: sudo apt-get update && sudo apt-get install -y rsync
+
+      - name: Download upstream data
+        run: |
+          git clone \
+            --depth 1 \
+            --filter=blob:none \
+            --sparse \
+            https://github.com/5etools-mirror-3/5etools-src.git \
+            /tmp/5etools
+
+          cd /tmp/5etools
+
+          git sparse-checkout set data
+
+      - name: Record upstream version
+        run: |
+          mkdir -p metadata
+
+          SHA=$(git -C /tmp/5etools rev-parse HEAD)
+
+          cat > metadata/upstream-version.json <<EOF
+          {
+            "repository": "5etools-mirror-3/5etools-src",
+            "branch": "main",
+            "commit": "$SHA",
+            "synced_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "ruleset_target": "2024"
+          }
+          EOF
+
+      - name: Synchronize data files
+        run: |
+          mkdir -p upstream-data
+
+          rsync -a --delete \
+            /tmp/5etools/data/ \
+            upstream-data/
+
+      - name: Commit updated data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add upstream-data metadata/upstream-version.json
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Sync latest 5etools data"
+            git push
+          else
+            echo "No upstream changes detected"
+          fi
