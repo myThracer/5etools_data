@@ -5,7 +5,13 @@ on:
   schedule:
     - cron: "17 6 * * *"
 
-  workflow_dispatch:
+    workflow_dispatch:
+    inputs:
+      test_email:
+        description: "Send a test email"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -76,7 +82,12 @@ jobs:
           fi
 
       - name: Send update email
-        if: success() && steps.commit.outputs.changed == 'true'
+        if: >-
+           success() &&
+           (
+             steps.commit.outputs.changed == 'true' ||
+             inputs.test_email == true
+           )
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
