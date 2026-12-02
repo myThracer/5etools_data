@@ -1,7 +1,6 @@
 {
   "repository": "5etools-mirror-3/5etools-src",
-  "commit": "2512db75eb48ef06f6190b086a82430887906dca",
-  "synced_at": "2026-11-28T07:58:33Z",
-  "sync_scope": "complete data directory",
-  "filtering": "handled by character builder"
+  "commit": "59e39dfbedd660ddaa044eed05972fe52c1b1f0c",
+  "synced_at": "2026-12-02T08:50:27Z",
+  "sync_scope": "complete data directory"
 }
